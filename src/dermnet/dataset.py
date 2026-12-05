@@ -13,14 +13,12 @@ Key design decisions:
 """
 from __future__ import annotations
 
-from typing import Optional
-
+import albumentations as A
 import cv2
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
-import albumentations as A
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 
 class DermNetDataset(Dataset):
@@ -32,7 +30,7 @@ class DermNetDataset(Dataset):
         transform: Albumentations Compose pipeline. If None, returns raw PIL-like numpy.
     """
 
-    def __init__(self, df: pd.DataFrame, transform: Optional[A.Compose] = None):
+    def __init__(self, df: pd.DataFrame, transform: A.Compose | None = None):
         self.df = df.reset_index(drop=True)
         self.transform = transform
 

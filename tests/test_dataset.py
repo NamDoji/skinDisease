@@ -2,8 +2,6 @@
 import sys
 from pathlib import Path
 
-import numpy as np
-import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -22,7 +20,7 @@ class TestDermNetDataset:
 
     def test_getitem_tensor_shape(self, dummy_df, image_size):
         ds = DermNetDataset(dummy_df, transform=get_val_transforms(image_size))
-        tensor, label = ds[0]
+        tensor, _label = ds[0]
         assert tensor.shape == (3, image_size, image_size), (
             f"Expected (3, {image_size}, {image_size}), got {tensor.shape}"
         )
@@ -41,7 +39,7 @@ class TestDermNetDataset:
     def test_no_transform_returns_tensor(self, dummy_df):
         """Without a transform, __getitem__ still returns something usable."""
         ds = DermNetDataset(dummy_df, transform=None)
-        img, label = ds[0]
+        img, _label = ds[0]
         # img will be a numpy array here — just verify it's non-None
         assert img is not None
 

@@ -30,7 +30,6 @@ def _phash(image_path: str, hash_size: int = 8) -> int | None:
     """Compute perceptual hash of an image. Returns None if image unreadable."""
     try:
         import cv2
-        import numpy as np
 
         img = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
         if img is None:
@@ -39,12 +38,12 @@ def _phash(image_path: str, hash_size: int = 8) -> int | None:
         # Discrete Cosine Transform approximation via row differences
         diff = resized[:, 1:] > resized[:, :-1]
         return int(sum(bit << i for i, bit in enumerate(diff.flatten())))
-    except Exception:
+    except (OSError, ValueError, TypeError):
         return None
 
 
 def _hamming(a: int, b: int) -> int:
-    return bin(a ^ b).count("1")
+    return (a ^ b).bit_count()
 
 
 def run_dedup_check(splits_dir: str, threshold: int = 8) -> None:
@@ -119,7 +118,7 @@ def run_dedup_check(splits_dir: str, threshold: int = 8) -> None:
     print(f"{'Split A':<8} {'Split B':<8} {'Dist':>4}  {'Path A':<45}  Path B")
     print("-" * 120)
     for split_a, path_a, split_b, path_b, dist in unique_pairs[:50]:
-        print(f"{split_a:<8} {split_b:<8} {dist:>4}  {str(path_a):<45}  {path_b}")
+        print(f"{split_a:<8} {split_b:<8} {dist:>4}  {path_a!s:<45}  {path_b}")
 
     if len(unique_pairs) > 50:
         print(f"  ... and {len(unique_pairs) - 50} more. Full list in dedup_report.csv")

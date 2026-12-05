@@ -6,7 +6,7 @@ import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from dermnet.model import DermNetClassifier, build_model
+from dermnet.model import build_model
 
 
 class TestModelOutputShape:

@@ -13,8 +13,7 @@ Thresholds (tuned on DermNet validation set):
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
-
+from torch import nn
 
 ENTROPY_HIGH = 0.3
 ENTROPY_LOW = 0.7

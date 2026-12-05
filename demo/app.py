@@ -19,7 +19,6 @@ import cv2
 import gradio as gr
 import numpy as np
 import torch
-
 from dermnet.calibration import CalibratedModel
 from dermnet.config import load_config
 from dermnet.gradcam import GradCAM, get_target_layer, overlay_heatmap
@@ -91,9 +90,9 @@ def classify(image: np.ndarray):
 
     if confidence_band == "LOW":
         summary = (
-            f"⚠️ **Uncertain prediction** — entropy too high for a reliable answer.\n\n"
-            f"The model is not confident enough to give a meaningful result for this image.\n"
-            f"**Please consult a qualified dermatologist.**"
+            "⚠️ **Uncertain prediction** — entropy too high for a reliable answer.\n\n"
+            "The model is not confident enough to give a meaningful result for this image.\n"
+            "**Please consult a qualified dermatologist.**"
         )
     else:
         top = result["top_k"][0]
@@ -120,7 +119,7 @@ def classify(image: np.ndarray):
         img_uint8 = image.astype(np.uint8) if image.dtype != np.uint8 else image
         img_resized = cv2.resize(img_uint8, (_cfg.data.image_size, _cfg.data.image_size))
         gradcam_img = overlay_heatmap(img_resized, heatmap)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
     disclaimer = (

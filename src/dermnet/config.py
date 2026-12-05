@@ -3,7 +3,8 @@ Config loader using OmegaConf.
 Provides load_config() and override_config() for CLI argument merging.
 """
 from pathlib import Path
-from omegaconf import OmegaConf, DictConfig
+
+from omegaconf import DictConfig, OmegaConf
 
 
 def load_config(config_path: str = "configs/default.yaml") -> DictConfig:

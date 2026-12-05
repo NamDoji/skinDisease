@@ -1,4 +1,4 @@
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
 
 # Original scaffold by duongphamminhdung.
 # Project extended and maintained by Đỗ Bảo Nam (NamDoji).

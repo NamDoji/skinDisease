@@ -15,9 +15,11 @@ Usage:
 """
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import torch
-import torch.nn as nn
+from torch import nn
 from torch.utils.data import DataLoader
 
 
@@ -84,7 +86,7 @@ def expected_calibration_error(
 
     ece = 0.0
     bin_edges = np.linspace(0, 1, n_bins + 1)
-    for lo, hi in zip(bin_edges[:-1], bin_edges[1:]):
+    for lo, hi in itertools.pairwise(bin_edges):
         mask = (confidences > lo) & (confidences <= hi)
         if mask.sum() == 0:
             continue
@@ -111,7 +113,7 @@ def reliability_diagram(
     bin_edges = np.linspace(0, 1, n_bins + 1)
     bin_accs, bin_confs, bin_counts = [], [], []
 
-    for lo, hi in zip(bin_edges[:-1], bin_edges[1:]):
+    for lo, hi in itertools.pairwise(bin_edges):
         mask = (confidences > lo) & (confidences <= hi)
         if mask.sum() == 0:
             bin_accs.append(0)
@@ -123,7 +125,7 @@ def reliability_diagram(
             bin_counts.append(mask.sum())
 
     ece = expected_calibration_error(probs, labels, n_bins)
-    bin_centers = [(lo + hi) / 2 for lo, hi in zip(bin_edges[:-1], bin_edges[1:])]
+    bin_centers = [(lo + hi) / 2 for lo, hi in itertools.pairwise(bin_edges)]
 
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.bar(bin_centers, bin_accs, width=1 / n_bins, alpha=0.8, label="Accuracy", color="#951F3D")

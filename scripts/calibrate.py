@@ -25,7 +25,7 @@ from dermnet.calibration import (
     reliability_diagram,
 )
 from dermnet.config import load_config
-from dermnet.dataset import build_dataloaders, compute_class_weights
+from dermnet.dataset import build_dataloaders
 from dermnet.model import build_model
 from dermnet.transforms import get_val_transforms
 from dermnet.utils import setup_logging
@@ -47,7 +47,7 @@ def main() -> None:
     proc = Path(cfg.data.processed_dir)
     val_df = pd.read_csv(proc / "val.csv")
     test_df = pd.read_csv(proc / "test.csv")
-    class_names = pd.read_csv(proc / "classes.csv", index_col=0)["class_name"].tolist()
+    pd.read_csv(proc / "classes.csv", index_col=0)["class_name"].tolist()
 
     eval_tf = get_val_transforms(cfg.data.image_size)
     _, val_loader, test_loader = build_dataloaders(

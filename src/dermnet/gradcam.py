@@ -15,11 +15,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import cv2
-import matplotlib.gridspec as gridspec
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-import torch.nn as nn
+from matplotlib import gridspec
+from torch import nn
 
 
 class GradCAM:

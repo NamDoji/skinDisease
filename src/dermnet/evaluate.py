@@ -10,13 +10,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 import torch
-import torch.nn as nn
 from sklearn.metrics import (
     classification_report,
     confusion_matrix,
     f1_score,
     top_k_accuracy_score,
 )
+from torch import nn
 from torch.utils.data import DataLoader
 
 
@@ -101,7 +101,6 @@ def run_evaluation_with_tta(
     Returns the same dict as run_evaluation().
     """
     model.eval()
-    all_probs: list[np.ndarray] = []
     all_labels: list[int] = []
 
     # Collect labels once; run n_augment passes over the data

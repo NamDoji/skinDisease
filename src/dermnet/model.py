@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import timm
 import torch
-import torch.nn as nn
+from torch import nn
 
 
 class DermNetClassifier(nn.Module):

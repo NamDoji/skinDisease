@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 import torch
-import torch.nn as nn
+from torch import nn
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from dermnet.config import load_config, override_config
