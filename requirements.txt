@@ -10,7 +10,6 @@ numpy>=1.23
 matplotlib>=3.7
 seaborn>=0.12
 omegaconf>=2.3
-grad-cam>=1.4
 kaggle
 jupyter
 notebook

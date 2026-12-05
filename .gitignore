@@ -8,10 +8,12 @@ env/
 data/raw/
 data/processed/
 
-# Model outputs
-outputs/checkpoints/
-outputs/figures/
-outputs/logs/
+# Model outputs (keep .gitkeep and test_results.json, exclude large files)
+outputs/checkpoints/*.pt
+outputs/checkpoints/*.pth
+outputs/figures/*.png
+outputs/figures/*.jpg
+outputs/logs/*.log
 
 # Python
 __pycache__/

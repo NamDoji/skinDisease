@@ -1,8 +1,9 @@
 PYTHON  := python
 CONFIG  := configs/default.yaml
 CKPT    := outputs/checkpoints/best.pt
+CKPT_CAL := outputs/checkpoints/best_calibrated.pt
 
-.PHONY: install prepare train test gradcam predict lint clean
+.PHONY: install prepare train calibrate test gradcam predict lint clean help
 
 ## Install package in development mode
 install:
@@ -55,6 +56,15 @@ ds = DermNetDataset(df, get_val_transforms(cfg.data.image_size)); \
 visualize_gradcam_grid(model, get_target_layer(model), ds, class_names, device, \
     save_path='outputs/figures/gradcam_grid.png')"
 
+## Calibrate model after training (temperature scaling)
+calibrate:
+	$(PYTHON) scripts/calibrate.py --checkpoint $(CKPT) --config $(CONFIG)
+
+## Run demo locally
+demo:
+	pip install -e ".[demo]" -q
+	$(PYTHON) demo/app.py
+
 ## Lint and type-check
 lint:
 	ruff check src/ scripts/ tests/
@@ -68,3 +78,7 @@ clean:
 clean-all: clean
 	rm -rf outputs/figures/ outputs/logs/
 	@echo "NOTE: checkpoints preserved. Delete outputs/checkpoints/ manually if needed."
+
+## Show available targets
+help:
+	@grep -E '^## ' Makefile | sed 's/## //'

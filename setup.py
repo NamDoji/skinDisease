@@ -1,10 +1,14 @@
 from setuptools import setup, find_packages
 
+# Original scaffold by duongphamminhdung.
+# Project extended and maintained by Đỗ Bảo Nam (NamDoji).
 setup(
     name="dermnet",
-    version="0.1.0",
+    version="0.2.0",
     description="Skin disease image classification using EfficientNet-B0 fine-tuned on DermNet",
     author="duongphamminhdung",
+    maintainer="Đỗ Bảo Nam",
+    maintainer_email="namdoji@example.com",
     python_requires=">=3.10",
     package_dir={"": "src"},
     packages=find_packages(where="src"),
@@ -21,7 +25,6 @@ setup(
         "matplotlib>=3.7",
         "seaborn>=0.12",
         "omegaconf>=2.3",
-        "grad-cam>=1.4",
     ],
     extras_require={
         "dev": [
@@ -34,6 +37,10 @@ setup(
             "notebook",
             "ipykernel",
             "torchinfo",
+        ],
+        "demo": [
+            "gradio>=4.0",
+            "huggingface-hub>=0.20",
         ],
     },
 )
