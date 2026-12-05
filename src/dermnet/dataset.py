@@ -4,11 +4,9 @@ Dataset class and DataLoader factory for DermNet skin disease classification.
 Key design decisions:
   - DermNetDataset reads images via OpenCV (faster than PIL for large batches)
     and applies Albumentations transforms.
-  - Class imbalance is handled with TWO complementary strategies:
-      1. WeightedRandomSampler: controls batch *composition* so rare classes
-         appear every epoch.
-      2. compute_class_weights: used in CrossEntropyLoss to penalise mistakes
-         on rare classes more heavily.
+  - Class imbalance is handled via compute_class_weights() passed to
+    CrossEntropyLoss (single correction). WeightedRandomSampler is available
+    but disabled by default — using both simultaneously over-corrects.
   - build_dataloaders() is the single entry-point called from train.py.
 """
 from __future__ import annotations

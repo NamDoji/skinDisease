@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from sklearn.metrics import f1_score
 from torch import nn
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
@@ -34,22 +35,23 @@ class TrainingHistory:
     val_loss: list[float] = field(default_factory=list)
     train_acc: list[float] = field(default_factory=list)
     val_acc: list[float] = field(default_factory=list)
+    val_macro_f1: list[float] = field(default_factory=list)
     lr: list[float] = field(default_factory=list)
 
 
 class EarlyStopping:
-    """Stop training when val_loss stops improving for `patience` epochs."""
+    """Stop training when val macro-F1 stops improving for `patience` epochs."""
 
     def __init__(self, patience: int = 7, min_delta: float = 1e-4):
         self.patience = patience
         self.min_delta = min_delta
         self.counter = 0
-        self.best_score = float("inf")
+        self.best_score = -float("inf")  # higher F1 is better
         self.should_stop = False
 
-    def __call__(self, val_loss: float) -> bool:
-        if val_loss < self.best_score - self.min_delta:
-            self.best_score = val_loss
+    def __call__(self, val_macro_f1: float) -> bool:
+        if val_macro_f1 > self.best_score + self.min_delta:
+            self.best_score = val_macro_f1
             self.counter = 0
         else:
             self.counter += 1
@@ -174,9 +176,11 @@ class Trainer:
         return total_loss / total, correct / total
 
     @torch.no_grad()
-    def _val_epoch(self) -> tuple[float, float]:
+    def _val_epoch(self) -> tuple[float, float, float]:
         self.model.eval()
         total_loss, correct, total = 0.0, 0, 0
+        all_preds: list[int] = []
+        all_labels_list: list[int] = []
 
         for images, labels in self.val_loader:
             images = images.to(self.device, non_blocking=True)
@@ -188,17 +192,24 @@ class Trainer:
 
             bs = images.size(0)
             total_loss += loss.item() * bs
-            correct += (logits.argmax(1) == labels).sum().item()
+            preds = logits.argmax(1)
+            correct += (preds == labels).sum().item()
             total += bs
+            all_preds.extend(preds.cpu().tolist())
+            all_labels_list.extend(labels.cpu().tolist())
 
-        return total_loss / total, correct / total
+        macro_f1 = float(f1_score(all_labels_list, all_preds, average="macro", zero_division=0))
+        return total_loss / total, correct / total, macro_f1
 
-    def _save_checkpoint(self, epoch: int, val_loss: float, is_best: bool) -> None:
+    def _save_checkpoint(
+        self, epoch: int, val_loss: float, val_macro_f1: float, is_best: bool
+    ) -> None:
         ckpt = {
             "epoch": epoch,
             "model_state": self.model.state_dict(),
             "optim_state": self.optimizer.state_dict(),
             "val_loss": val_loss,
+            "val_macro_f1": val_macro_f1,
             "history": self.history,
             "backbone": self.cfg.model.backbone,
             "num_classes": self.cfg.data.num_classes,
@@ -207,7 +218,7 @@ class Trainer:
         torch.save(ckpt, ckpt_dir / "last.pt")
         if is_best:
             torch.save(ckpt, ckpt_dir / "best.pt")
-            logger.info(f"  ↑ New best saved (val_loss={val_loss:.4f})")
+            logger.info(f"  ↑ New best saved (val_macro_f1={val_macro_f1:.4f})")
 
     # ──────────────────────────────────────────────────────────────────────────
     # Public API
@@ -215,10 +226,11 @@ class Trainer:
 
     def fit(self) -> TrainingHistory:
         """Run the full training loop and return history."""
-        best_val_loss = float("inf")
+        best_val_f1 = -float("inf")
         warmup_epochs = self.cfg.scheduler.warmup_epochs
+        total_epochs = self.cfg.training.epochs
 
-        for epoch in range(1, self.cfg.training.epochs + 1):
+        for epoch in range(1, total_epochs + 1):
             t0 = time.time()
 
             # ── Phase transition ───────────────────────────────────────────────
@@ -228,32 +240,39 @@ class Trainer:
                 )
                 self.model.unfreeze_backbone()
                 self.optimizer = self._build_optimizer(phase=2)
-                self.scheduler = self._build_scheduler(self.optimizer)
+                # Pure cosine from here — no warmup restart to avoid LR collapse
+                epochs_remaining = total_epochs - epoch + 1
+                self.scheduler = CosineAnnealingLR(
+                    self.optimizer,
+                    T_max=max(1, epochs_remaining),
+                    eta_min=self.cfg.scheduler.min_lr,
+                )
 
             train_loss, train_acc = self._train_epoch()
-            val_loss, val_acc = self._val_epoch()
+            val_loss, val_acc, val_macro_f1 = self._val_epoch()
             self.scheduler.step()
 
             self.history.train_loss.append(train_loss)
             self.history.val_loss.append(val_loss)
             self.history.train_acc.append(train_acc)
             self.history.val_acc.append(val_acc)
+            self.history.val_macro_f1.append(val_macro_f1)
             self.history.lr.append(self.optimizer.param_groups[0]["lr"])
 
             elapsed = time.time() - t0
             logger.info(
-                f"Epoch {epoch:03d}/{self.cfg.training.epochs}  |  "
+                f"Epoch {epoch:03d}/{total_epochs}  |  "
                 f"train loss={train_loss:.4f} acc={train_acc:.4f}  |  "
-                f"val loss={val_loss:.4f} acc={val_acc:.4f}  |  "
+                f"val loss={val_loss:.4f} acc={val_acc:.4f} f1={val_macro_f1:.4f}  |  "
                 f"lr={self.history.lr[-1]:.2e}  |  {elapsed:.1f}s"
             )
 
-            is_best = val_loss < best_val_loss
+            is_best = val_macro_f1 > best_val_f1
             if is_best:
-                best_val_loss = val_loss
-            self._save_checkpoint(epoch, val_loss, is_best)
+                best_val_f1 = val_macro_f1
+            self._save_checkpoint(epoch, val_loss, val_macro_f1, is_best)
 
-            if self.early_stop(val_loss):
+            if self.early_stop(val_macro_f1):
                 logger.info(f"Early stopping triggered at epoch {epoch}.")
                 break
 

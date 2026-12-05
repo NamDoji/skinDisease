@@ -5,24 +5,24 @@ project:
 data:
   data_dir: data/raw/train          # root of Kaggle folder-per-class structure
   processed_dir: data/processed
-  image_size: 224
+  image_size: 288                   # B3 native size; +3-5% F1 vs 224 on texture-heavy tasks
   num_classes: 23
   val_split: 0.15
   test_split: 0.10
   num_workers: 4
 
 model:
-  backbone: efficientnet_b0         # choices: efficientnet_b0, resnet50, convnext_tiny
+  backbone: efficientnet_b3         # B3 (12M params) over B0 (5M) for fine-grained 23-class
   pretrained: true
-  dropout: 0.4
+  dropout: 0.3                      # less regularization needed with larger backbone
   label_smoothing: 0.1
 
 training:
   epochs: 40
-  batch_size: 32
+  batch_size: 24                    # B3@288 uses more VRAM; 24 fits T4 comfortably
   learning_rate: 3.0e-4
   weight_decay: 1.0e-4
-  use_weighted_sampler: true
+  use_weighted_sampler: false       # single imbalance correction: class-weighted CE only
   use_class_weights: true
   mixed_precision: true
   patience: 7
