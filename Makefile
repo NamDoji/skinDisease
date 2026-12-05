@@ -60,6 +60,28 @@ visualize_gradcam_grid(model, get_target_layer(model), ds, class_names, device, 
 calibrate:
 	$(PYTHON) scripts/calibrate.py --checkpoint $(CKPT) --config $(CONFIG)
 
+## Evaluate with TTA (5 augmentations) using calibrated model
+tta:
+	$(PYTHON) -c "\
+import sys, torch, pandas as pd; sys.path.insert(0,'src'); \
+from dermnet.config import load_config; from dermnet.model import build_model; \
+from dermnet.dataset import DermNetDataset; from dermnet.transforms import get_val_transforms; \
+from dermnet.evaluate import run_evaluation_with_tta; from torch.utils.data import DataLoader; \
+cfg = load_config('$(CONFIG)'); device = torch.device('cuda' if torch.cuda.is_available() else 'cpu'); \
+ckpt = torch.load('$(CKPT_CAL)', map_location=device, weights_only=True); \
+model = build_model(cfg.model.backbone, cfg.data.num_classes, False, cfg.model.dropout); \
+model.load_state_dict(ckpt['model_state']); model.to(device); \
+df = pd.read_csv('data/processed/test.csv'); \
+classes = pd.read_csv('data/processed/classes.csv', index_col=0)['class_name'].tolist(); \
+ds = DermNetDataset(df, get_val_transforms(cfg.data.image_size)); \
+loader = DataLoader(ds, batch_size=64, shuffle=False, num_workers=2); \
+m = run_evaluation_with_tta(model, loader, device, classes, n_augments=5, figure_dir='outputs/figures'); \
+print(f'TTA Accuracy={m[\"accuracy\"]:.4f}  Macro F1={m[\"macro_f1\"]:.4f}')"
+
+## Check for cross-split near-duplicates (data leakage)
+check-dedup:
+	$(PYTHON) scripts/check_deduplication.py --splits data/processed
+
 ## Run demo locally
 demo:
 	pip install -e ".[demo]" -q

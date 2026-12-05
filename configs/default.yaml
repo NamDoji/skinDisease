@@ -26,6 +26,7 @@ training:
   use_class_weights: true
   mixed_precision: true
   patience: 7
+  mixup_alpha: 0.4           # Beta distribution alpha for MixUp; 0 = disabled
 
 scheduler:
   name: cosine_with_warmup

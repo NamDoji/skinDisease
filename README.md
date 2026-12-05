@@ -13,13 +13,17 @@
 
 ## Motivation
 
-Access to dermatologists is uneven in Vietnam — specialist clinics are mostly concentrated in major cities. When I first saw news about AI-assisted triage tools being trialled in rural clinics, I wanted to understand how they actually work under the hood: not just the prediction, but *why* the model decides what it decides.
+I have had atopic dermatitis — a chronic inflammatory skin condition — since childhood. Every winter, my hands crack, bleed, and itch constantly during flare-ups. The images that have stayed with me most aren't from textbooks: they are from the waiting rooms of clinics my parents took me to when I was young.
 
-I started with the standard approach — download DermNet, fine-tune EfficientNet-B0, hit 75% accuracy, done. But the accuracy number hid a problem: the model almost never predicted 7 of the 23 classes, because they were rare. It had learned to ignore them. Fixing that required learning about `WeightedRandomSampler` and class-weighted loss — and understanding why overall accuracy is a misleading metric for imbalanced medical data.
+We visited many doctors. Different clinics gave different diagnoses: contact dermatitis, psoriasis, something else. It took years — and many wrong turns — before anyone gave a confident, correct answer. That experience of diagnostic uncertainty is not abstract for me. It was my hands, every winter, for years.
 
-The bigger lesson came from Grad-CAM. I generated heatmaps for a batch of correctly-classified images and found that the model was lighting up on the measurement ruler visible in many clinical photos, not on the skin lesion itself. The model was right for the wrong reason. That's the kind of failure that accuracy scores never show, and it's the most dangerous kind in a medical context.
+When I started learning about machine learning, the question felt obvious: could a model reduce that uncertainty? Or at least help people reach the right answer faster?
 
-This project documents both the engineering decisions and the failures.
+I started with the standard approach — download DermNet, fine-tune EfficientNet-B0, hit 75% accuracy, done. But the accuracy number hid a serious problem: the model almost never predicted 7 of the 23 classes, because they were rare. It had learned to ignore them. Fixing that required learning about `WeightedRandomSampler` and class-weighted loss — and understanding why overall accuracy is a misleading metric for imbalanced medical data.
+
+The bigger lesson came from Grad-CAM. I generated heatmaps for a batch of correctly-classified images and found that the model was lighting up on measurement rulers visible in many clinical photos, not on the skin lesion itself. The model was right for the wrong reason. That is shortcut learning — the most dangerous kind of failure in medical AI, because accuracy scores will never show it.
+
+This project documents the engineering decisions, the failures, and what I think honest AI development looks like.
 
 ---
 
@@ -95,16 +99,35 @@ make train-resnet                 # ResNet-50
 python scripts/train.py --backbone convnext_tiny --epochs 30
 ```
 
-Or use the step-by-step Colab notebook: [`notebooks/00_colab_training.ipynb`](notebooks/00_colab_training.ipynb)
+Or use the **one-click Colab notebook** (recommended):
 
-### 5. Calibrate (after training)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/NamDoji/skinDisease/blob/main/notebooks/00_colab_training.ipynb)
+
+The notebook handles everything: dataset download, training, evaluation, calibration, and saving the checkpoint to Google Drive.
+
+### 5. Check for Data Leakage (optional)
+
+```bash
+make check-dedup
+# Reports any near-duplicate images across train/val/test splits
+```
+
+### 6. Calibrate (after training)
 
 ```bash
 python scripts/calibrate.py --checkpoint outputs/checkpoints/best.pt
 # Saves: outputs/checkpoints/best_calibrated.pt + reliability diagram
 ```
 
-### 6. Run Inference
+### 7. Evaluate with TTA (Test-Time Augmentation)
+
+```bash
+make tta
+# Averages predictions over 5 augmentations (original + flips + rotations)
+# Typically +1-2% macro F1 vs single-pass evaluation
+```
+
+### 8. Run Inference
 
 ```bash
 python scripts/predict.py --image path/to/skin.jpg \
@@ -112,14 +135,14 @@ python scripts/predict.py --image path/to/skin.jpg \
                            --top_k 5 --gradcam
 ```
 
-### 7. Run Demo Locally
+### 9. Run Demo Locally
 
 ```bash
 pip install -e ".[demo]"
 python demo/app.py
 ```
 
-### 8. Run Tests
+### 10. Run Tests
 
 ```bash
 make test

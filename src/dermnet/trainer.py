@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.optim import AdamW
@@ -117,9 +118,27 @@ class Trainer:
             optimizer, schedulers=[warmup, cosine], milestones=[warmup_epochs]
         )
 
+    @staticmethod
+    def _mixup_batch(
+        images: torch.Tensor,
+        labels: torch.Tensor,
+        alpha: float,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, float]:
+        """
+        MixUp data augmentation (Zhang et al., 2018).
+        λ ~ Beta(alpha, alpha); mixed = λ*x_a + (1-λ)*x_b.
+        Returns (mixed_images, labels_a, labels_b, lam).
+        Loss = lam * CE(logits, labels_a) + (1-lam) * CE(logits, labels_b).
+        """
+        lam = float(np.random.beta(alpha, alpha))
+        idx = torch.randperm(images.size(0), device=images.device)
+        mixed = lam * images + (1 - lam) * images[idx]
+        return mixed, labels, labels[idx], lam
+
     def _train_epoch(self) -> tuple[float, float]:
         self.model.train()
         total_loss, correct, total = 0.0, 0, 0
+        mixup_alpha = getattr(self.cfg.training, "mixup_alpha", 0.0)
 
         for images, labels in self.train_loader:
             images = images.to(self.device, non_blocking=True)
@@ -127,9 +146,17 @@ class Trainer:
 
             self.optimizer.zero_grad(set_to_none=True)
 
+            use_mixup = mixup_alpha > 0 and self.model.training
+            if use_mixup:
+                images, labels_a, labels_b, lam = self._mixup_batch(images, labels, mixup_alpha)
+
             with torch.cuda.amp.autocast(enabled=self.use_amp):
                 logits = self.model(images)
-                loss = self.criterion(logits, labels)
+                if use_mixup:
+                    loss = lam * self.criterion(logits, labels_a) + \
+                           (1 - lam) * self.criterion(logits, labels_b)
+                else:
+                    loss = self.criterion(logits, labels)
 
             self.scaler.scale(loss).backward()
             self.scaler.unscale_(self.optimizer)
@@ -139,7 +166,9 @@ class Trainer:
 
             bs = images.size(0)
             total_loss += loss.item() * bs
-            correct += (logits.argmax(1) == labels).sum().item()
+            # Accuracy tracked against primary label (labels_a when mixup, else labels)
+            primary_labels = labels_a if use_mixup else labels
+            correct += (logits.argmax(1) == primary_labels).sum().item()
             total += bs
 
         return total_loss / total, correct / total
