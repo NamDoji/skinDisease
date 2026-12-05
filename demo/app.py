@@ -19,6 +19,7 @@ import cv2
 import gradio as gr
 import numpy as np
 import torch
+
 from dermnet.calibration import CalibratedModel
 from dermnet.config import load_config
 from dermnet.gradcam import GradCAM, get_target_layer, overlay_heatmap
