@@ -20,7 +20,7 @@ def get_train_transforms(image_size: int = 224) -> A.Compose:
     Simulates natural variation in skin photography: lighting, orientation, focus.
     """
     return A.Compose([
-        A.RandomResizedCrop(image_size, image_size, scale=(0.7, 1.0)),
+        A.RandomResizedCrop((image_size, image_size), scale=(0.7, 1.0)),
         A.HorizontalFlip(p=0.5),
         A.VerticalFlip(p=0.2),
         A.Rotate(limit=30, p=0.5),
@@ -34,10 +34,10 @@ def get_train_transforms(image_size: int = 224) -> A.Compose:
         ], p=0.2),
         A.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1, p=0.5),
         A.CoarseDropout(
-            max_holes=8,
-            max_height=image_size // 10,
-            max_width=image_size // 10,
-            fill_value=0,
+            num_holes_range=(1, 8),
+            hole_height_range=(1, image_size // 10),
+            hole_width_range=(1, image_size // 10),
+            fill=0,
             p=0.3,
         ),
         A.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
